@@ -70,7 +70,6 @@ export function KpiGrid({ summary, pendingLeaves }: KpiGridProps) {
       description: 'Resolve before publishing',
       icon: CalendarClock,
       tone: 'rose',
-      trend: { label: '-2', direction: 'down', positive: true },
       actionLabel: 'Resolve',
       to: ROUTES.roster,
     },

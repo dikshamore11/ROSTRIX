@@ -18,7 +18,10 @@ import { findProcess, getPods, getProcesses } from './catalogService'
 import { averageCoverage, getCoverageMap, type BrandCoverage } from './coverageService'
 import { ACTIVITY, ALERTS, ATTENDANCE_LAST_7_DAYS, NOTIFICATIONS, SCHEDULING_CONFLICTS } from './demo/demoData'
 import { employeeService } from './employeeService'
+import { rosterPlanService } from './rosterPlanService'
 import { getTodayStatus } from './rosterService'
+import { validateRoster } from './rosterValidation'
+import { monthDates, shiftMonthKey } from '@/lib/roster'
 
 /**
  * Operational alerts: a live coverage alert for the brand with the largest
@@ -93,8 +96,23 @@ export function getDashboardSummary(employees: Employee[], brands: Brand[], cove
     avgPodSize: pods.length ? Math.round(workforce.filter((e) => pods.some((p) => p.id === e.podId)).length / pods.length) : 0,
     coveragePercent: averageCoverage(tracked) ?? 100,
     brandsOnTarget: tracked.filter((c) => c.onTarget).length,
-    conflicts: SCHEDULING_CONFLICTS.length,
+    conflicts: countRosterConflicts(monthPrefix, employees, brands),
   }
+}
+
+/** Entries in a month's saved roster that break a hard rule (same check that gates publishing). */
+export function countRosterConflicts(month: string, employees: Employee[], brands: Brand[]): number {
+  const plans = rosterPlanService.list()
+  const entries = plans[month]?.entries
+  if (!entries?.length) return 0
+  const before = monthDates(shiftMonthKey(month, -1)).at(-1)
+  const after = monthDates(shiftMonthKey(month, 1))[0]
+  const adjacent = [
+    ...(plans[shiftMonthKey(month, -1)]?.entries ?? []).filter((e) => e.date === before),
+    ...(plans[shiftMonthKey(month, 1)]?.entries ?? []).filter((e) => e.date === after),
+  ]
+  const violations = validateRoster(month, entries, employees, { brands: new Map(brands.map((b) => [b.id, b])) }, { adjacent })
+  return new Set(violations.map((v) => v.entry)).size
 }
 
 export function countPendingLeaves(leaves: Array<{ status: string }>): number {
